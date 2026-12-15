@@ -43,12 +43,12 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   $("owner").hidden = !seen.owner;
   const counting = () => /^[a-z0-9-]+$/i.test(C.counter) && !seen.owner && !navigator.webdriver;
   function count(name) {
-    if (!EVENTS.includes(name) || seen[name] || seen.owner) return;
+    if (!EVENTS.includes(name) || seen[name] || !counting()) return;   // nothing is marked while counting is off
     seen[name] = 1; store.set(LOG, seen);
-    if (counting()) new Image().src = `https://${C.counter}.goatcounter.com/count?p=${name}&e=true&rnd=${Math.random().toString(36).slice(2)}`;
+    new Image().src = `https://${C.counter}.goatcounter.com/count?p=${name}&e=true&rnd=${Math.random().toString(36).slice(2)}`;
   }
   const today = new Date().toLocaleDateString("en-CA");
-  if (!seen.owner) {
+  if (counting()) {
     count("visit");
     const s = url.get("s");
     if (!seen.src) { seen.src = 1; store.set(LOG, seen); count("from-" + (["pinterest", "youtube", "tiktok", "search"].includes(s) ? s : "other")); }
