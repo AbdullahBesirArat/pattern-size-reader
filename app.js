@@ -33,29 +33,22 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
     del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch { /* blocked */ } }
   };
 
-  /* ---------- anonymous counts: fixed event names, each once per browser, never pattern text ---------- */
-  const EVENTS = ["visit", "from-pinterest", "from-youtube", "from-tiktok", "from-search", "from-other", "start-own", "start-sample", "followed-own", "followed-sample", "finished", "return-day", "price-seen", "price-yes", "price-no_price", "price-no"];
-  const url = new URLSearchParams(location.search);
-  const seen = store.get(LOG) || {};
+  /* ---------- anonymous counts: see measure.js ---------- */
+  const url = new URLSearchParams(location.search), seen = store.get(LOG) || {};
   if (url.get("owner") === "1") seen.owner = 1;
   if (url.get("owner") === "0") delete seen.owner;
   store.set(LOG, seen);
   $("owner").hidden = !seen.owner;
-  const counting = () => /^[a-z0-9-]+$/i.test(C.counter) && !seen.owner && !navigator.webdriver;
-  function count(name) {
-    if (!EVENTS.includes(name) || seen[name] || !counting()) return;   // nothing is marked while counting is off
-    seen[name] = 1; store.set(LOG, seen);
-    new Image().src = `https://${C.counter}.goatcounter.com/count?p=${name}&e=true&rnd=${Math.random().toString(36).slice(2)}`;
-  }
-  const today = new Date().toLocaleDateString("en-CA");
-  if (counting()) {
-    count("visit");
-    const s = url.get("s");
-    if (!seen.src) { seen.src = 1; store.set(LOG, seen); count("from-" + (["pinterest", "youtube", "tiktok", "search"].includes(s) ? s : "other")); }
-    if (!seen.first) { seen.first = today; store.set(LOG, seen); } else if (seen.first !== today) count("return-day");
-  }
+  let answeredNow = false;
+  const M = window.Measure.meter({
+    code: C.counter, seen, save: s => store.set(LOG, s), today: new Date().toLocaleDateString("en-CA"), tag: url.get("s"),
+    referrer: document.referrer, host: location.hostname, robot: navigator.webdriver,
+    send: name => { new Image().src = `https://${C.counter}.goatcounter.com/count?p=${name}&e=true&rnd=${Math.random().toString(36).slice(2)}`; }
+  });
+  M.open();
+  const asked = () => seen.answered || answeredNow;
   $("privacy").textContent = "Your pattern, size and place are saved only in this browser. They are never sent anywhere. " +
-    (C.counter ? "We count visits and a few button uses (for example, that someone started a pattern) with GoatCounter, without cookies, names or IDs. GoatCounter also keeps totals for browser type, screen size and country." : "Nothing is being counted at the moment.");
+    (C.counter ? "We count visits, the kind of site you came from and a few button uses (for example, that someone started a pattern) with GoatCounter, without cookies, names or IDs. GoatCounter also keeps totals for browser type, screen size and country." : "Nothing is being counted at the moment.");
   $("cost").textContent = C.price;
   $("anon").textContent = C.counter ? "Only the number of answers is counted. No name or email." : "Answers are not being collected at the moment.";
 
@@ -65,7 +58,7 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   const VIEWS = ["home", "size", "follow", "finish"];
   function show(v) {
     VIEWS.forEach(x => $(x).hidden = x !== v);
-    $("price").hidden = !(v === "finish" || (v === "follow" && p && p.moved >= 5 && !seen.answered) || askOpen);
+    $("price").hidden = !(v === "finish" || (v === "follow" && p && p.moved >= 5 && !asked()) || askOpen);
     if (v === "follow") $("listBox").before($("price")); else document.querySelector("main").append($("price"));
     const h = $(v).querySelector("h1"); if (h.tabIndex === -1) h.focus({ preventScroll: true });
     scrollTo(0, 0); if (v === "home") home(); wake(v === "follow");
@@ -134,10 +127,10 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   function go(i) { p.at = i; p.row = 0; save(); draw(); }
   function done() {
     p.moved = (p.moved || 0) + 1;
-    if (p.moved === 5) count(p.sample ? "followed-sample" : "followed-own");
-    if (p.at + 1 >= items.length) { count("finished"); save(); return show("finish"); }
+    if (p.moved >= 5) M.follow(!p.sample);
+    if (p.at + 1 >= items.length) { M.once("finished"); save(); return show("finish"); }
     go(p.at + 1);
-    if (p.moved >= 5 && !seen.answered) $("price").hidden = false;
+    if (p.moved >= 5 && !asked()) $("price").hidden = false;
   }
   function another() { $("text").value = ""; askOpen = false; show("home"); }
 
@@ -149,7 +142,7 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   $("start").onclick = () => {
     const same = p && p.text === draft.text, title = R.toSteps(draft.text)[0].slice(0, 40);
     p = { text: draft.text, sample: draft.sample, count: draft.count, size: pick, names: names(draft.count), title, at: same ? p.at : 0, row: same ? p.row : 0, moved: same ? p.moved : 0 };
-    count(p.sample ? "start-sample" : "start-own"); build(); save(); draw(); show("follow");
+    M.start(!p.sample); build(); save(); draw(); show("follow");
   };
   $("sizeBtn").onclick = () => { d = R.detect(p.text); draft = { text: p.text, sample: p.sample, count: p.count }; pick = p.size; $("count").value = p.count; sizeView(); show("size"); };
   $("prev").onclick = () => p.at && go(p.at - 1);
@@ -159,10 +152,16 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   $("forget").onclick = () => { if (confirm("Delete this pattern and your place from this browser?")) { store.del(KEY); p = null; another(); } };
   $("review").onclick = () => { draw(); show("follow"); };
   $("askApp").onclick = () => { askOpen = true; $("price").hidden = false; $("price").scrollIntoView({ block: "center" }); };
-  $("answers").onclick = e => { const a = e.target.dataset.a; if (!a || seen.answered) return; count("price-" + a); seen.answered = 1; store.set(LOG, seen); answered(); };
+  $("answers").onclick = e => { const a = e.target.dataset.a; if (!a || asked()) return; M.answer(a); answeredNow = true; answered(); };
   function answered() { $("answers").hidden = true; $("thanks").hidden = false; }
-  if (seen.answered) answered();
-  new IntersectionObserver(e => e.some(x => x.isIntersecting) && count("price-seen"), { threshold: .5 }).observe($("price"));
+  if (asked()) answered();
+  /* "Seen" = the price line itself fully on screen for one second in a visible tab */
+  let timer = 0;
+  new IntersectionObserver(e => {
+    clearTimeout(timer);
+    if (e[e.length - 1].intersectionRatio >= .99) timer = setTimeout(() => document.visibilityState === "visible" && M.price(), 1000);
+  }, { threshold: [0, .99] }).observe($("price").querySelector(".cost"));
+  $("pdfHelp").ontoggle = () => $("pdfHelp").open && M.once("pdf-help");
   addEventListener("keydown", e => { if ($("follow").hidden || /INPUT|TEXTAREA|BUTTON|SUMMARY/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "ArrowRight") done(); if (e.key === "ArrowLeft" && p.at) go(p.at - 1); });
 
   /* keep the screen on while following, where the browser allows it */
