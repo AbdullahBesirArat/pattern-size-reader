@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.goatcounter.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Pattern Size Reader: see only your size in a knitting or crochet pattern</title>
+<meta name="description" content="Paste a knitting or crochet pattern, pick your size, and follow it row by row with only your numbers. Free, no account. Your pattern stays in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='10' fill='none' stroke='%23c2313f' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="./">Pattern Size Reader</a><span id="owner" hidden>Not counted on this device</span></header>
+<main>
+  <noscript><p class="note">This tool needs JavaScript. It runs in your browser and your pattern is not uploaded.</p></noscript>
+
+  <section id="home">
+    <h1>Follow your pattern in your size only</h1>
+    <p class="demo" aria-label="Cast on 64, 80, 88, 96 stitches becomes cast on 88 stitches"><span aria-hidden="true">CO 64 (80, <b class="ring">88</b>, 96) sts</span><span class="arrow" aria-hidden="true"></span><span aria-hidden="true">CO <b class="ring">88</b> sts</span></p>
+    <button id="resume" class="resume" hidden></button>
+    <label for="text">Paste your knitting or crochet pattern</label>
+    <textarea id="text" rows="9" spellcheck="false" placeholder="Sizes: S (M, L, XL)&#10;CO 64 (80, 88, 96) sts.&#10;Row 1: …"></textarea>
+    <p id="err" class="err" role="alert" hidden></p>
+    <div class="row"><button id="go" class="primary">Find my size</button><button id="sample" class="quiet">Try a sample hat</button></div>
+    <p class="fine">Copy the text from your PDF or web page. Scanned pictures and charts can't be read. <strong>Your pattern stays in this browser</strong> and is never uploaded.</p>
+  </section>
+
+  <section id="size" hidden>
+    <h1 tabindex="-1">Which size are you making?</h1>
+    <p id="sizeNote" class="note" hidden></p>
+    <div id="chips" class="chips" role="group" aria-label="Size"></div>
+    <div id="check" hidden>
+      <h2>Check it against your pattern</h2>
+      <ul id="preview" class="preview"></ul>
+    </div>
+    <p class="count"><label for="count">Number of sizes in the pattern</label> <input id="count" type="number" inputmode="numeric" min="1" max="20"></p>
+    <div class="row"><button id="start" class="primary">Start</button><button id="back" class="quiet">Change the text</button></div>
+  </section>
+
+  <section id="follow" hidden>
+    <div class="bar"><h1 id="where" tabindex="-1"></h1><button id="sizeBtn" class="quiet small"></button></div>
+    <div id="stitches" class="stitches" role="progressbar" aria-label="Progress" aria-valuemin="0"></div>
+    <article id="card">
+      <p id="part" class="part" hidden></p>
+      <p id="step" class="step" aria-live="polite"></p>
+      <p id="all" class="all" hidden></p>
+      <p id="warn" class="warn" hidden>The dotted part doesn't match your number of sizes, so it is shown as written. Check it in your pattern.</p>
+      <div id="counter" class="counter" hidden><button id="minus" aria-label="One row less">−</button><output id="rows"></output><button id="plus" aria-label="One row more">+</button></div>
+    </article>
+    <p id="next" class="next"></p>
+    <div class="nav"><button id="prev" class="quiet">Back</button><button id="done" class="primary">Done, next</button></div>
+    <details id="listBox"><summary>All steps</summary><ol id="list"></ol></details>
+    <p class="row end"><button id="other" class="quiet small">Use another pattern</button><button id="forget" class="quiet small">Delete this pattern from my browser</button></p>
+  </section>
+
+  <section id="finish" hidden>
+    <h1 tabindex="-1">That was the last step</h1>
+    <p>Time to weave in the ends.</p>
+    <div class="row"><button id="review" class="quiet">Back to the steps</button><button id="again" class="quiet">Use another pattern</button></div>
+  </section>
+
+  <aside id="price" hidden aria-labelledby="priceH">
+    <h2 id="priceH">Would you want this as an app?</h2>
+    <p><strong>There is no app yet.</strong> We're deciding whether to make one. It would keep all your projects, open PDFs, work offline and back up your place.</p>
+    <p class="cost"><span id="cost"></span> a year</p>
+    <div id="answers" class="answers"><button data-a="yes">Yes, at that price</button><button data-a="no_price">Yes, but not at that price</button><button data-a="no">No, I don't need an app</button></div>
+    <p id="thanks" role="status" hidden>Thank you. You haven't bought or signed up for anything.</p>
+    <p class="fine" id="anon">Your answer is anonymous.</p>
+  </aside>
+</main>
+<footer><button id="askApp" class="link">Is there an app?</button><details><summary>Privacy</summary><p id="privacy"></p></details><p>Always check important numbers against your original pattern. Use patterns you have the right to use.</p></footer>
+<script src="config.js"></script><script src="parser.js"></script><script src="app.js"></script>
+</body>
+</html>
