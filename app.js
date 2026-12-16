@@ -38,6 +38,8 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   $("owner").textContent = M.label; $("owner").hidden = !M.label;
   let answeredNow = false;
   M.open();
+  /* A tab left open overnight and looked at the next day is a return too */
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && M.open());
   const asked = () => seen.answered || answeredNow;
   $("privacy").textContent = "Your pattern, size and place are saved only in this browser. They are never sent anywhere. " +
     (C.counter ? "We count visits, the kind of site you came from and a few button uses (for example, that someone started a pattern) with GoatCounter, without cookies, names or IDs. GoatCounter also keeps totals for browser type, screen size and country." : "Nothing is being counted at the moment.");
@@ -46,7 +48,8 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
 
   /* ---------- views ---------- */
   let p = store.get(KEY), d = null, pick = null, items = [];
-  if (p && (typeof p.text !== "string" || !Number.isInteger(p.count) || !Number.isInteger(p.size))) p = null;
+  if (p && (typeof p.text !== "string" || !p.text.trim() || !(Number.isInteger(p.count) && p.count > 0 && p.count < 21) || !(Number.isInteger(p.size) && p.size >= 0 && p.size < p.count) || !Array.isArray(p.names) || p.names.length !== p.count)) p = null;
+  if (p) { p.row = Math.max(0, p.row | 0); p.moved = Math.max(0, p.moved | 0); p.names = p.names.map(String); p.title = String(p.title || "My pattern"); }
   const VIEWS = ["home", "size", "follow", "finish"];
   function show(v) {
     VIEWS.forEach(x => $(x).hidden = x !== v);
@@ -75,7 +78,8 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   const names = n => n === d.count ? d.sizes : Array.from({ length: n }, (_, i) => "Size " + (i + 1));
   function sizeView() {
     const n = draft.count, note = $("sizeNote");
-    note.textContent = n === 1 ? "No size list found. You can still follow the pattern step by step. If it does have sizes, set how many below."
+    note.textContent = d.odd && n === d.count ? "Some size lists in this pattern are written in a way this page can't read safely, like 80-88-96. They are shown as written, so check those numbers yourself."
+      : n === 1 ? "No size list found. You can still follow the pattern step by step. If it does have sizes, set how many below."
       : d.conflict && n === d.count ? `The size names and the numbers don't match. Most lists have ${n} numbers. Check this against your pattern.`
       : !d.named && n === d.count ? `No size names found, but the pattern lists ${n} numbers at a time. Size 1 is the first number.` : "";
     note.hidden = !note.textContent;
@@ -132,9 +136,10 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   $("count").onchange = () => { const n = Math.max(1, Math.min(20, Math.round(+$("count").value) || 1)); $("count").value = n; draft.count = n; pick = n === 1 ? 0 : null; sizeView(); };
   $("back").onclick = () => { $("text").value = draft.sample ? "" : draft.text; show("home"); };
   $("start").onclick = () => {
+    if (p && !p.sample && p.text !== draft.text && p.at > 0 && !confirm(`This replaces “${p.title}”, where you are at step ${p.at + 1}. Go on?`)) return;
     const same = p && p.text === draft.text, title = R.toSteps(draft.text)[0].slice(0, 40);
     p = { text: draft.text, sample: draft.sample, count: draft.count, size: pick, names: names(draft.count), title, at: same ? p.at : 0, row: same ? p.row : 0, moved: same ? p.moved : 0 };
-    M.start(!p.sample); build(); save(); draw(); show("follow");
+    M.start(!p.sample); build(); save(); $("text").value = ""; draw(); show("follow");
   };
   $("sizeBtn").onclick = () => { d = R.detect(p.text); draft = { text: p.text, sample: p.sample, count: p.count }; pick = p.size; $("count").value = p.count; sizeView(); show("size"); };
   $("prev").onclick = () => p.at && go(p.at - 1);
@@ -160,5 +165,9 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   let lock = null;
   async function wake(on) { try { if (on && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request("screen"); lock.onrelease = () => lock = null; } else if (!on && lock) await lock.release(); } catch { /* not allowed */ } }
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wake(!$("follow").hidden));
+  /* Pasted text survives a refresh in this tab, before a size has been picked */
+  const DRAFT = "psr.draft";
+  try { $("text").value = $("text").value || sessionStorage.getItem(DRAFT) || ""; } catch { /* blocked */ }
+  addEventListener("pagehide", () => { try { const t = $("follow").hidden && $("finish").hidden ? $("text").value : ""; t && t.length <= 200000 ? sessionStorage.setItem(DRAFT, t) : sessionStorage.removeItem(DRAFT); } catch { /* blocked */ } });
   show("home");
 })();

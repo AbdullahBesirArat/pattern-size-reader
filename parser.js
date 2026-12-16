@@ -4,19 +4,31 @@
 (function (root) {
   "use strict";
   const FR = "¼½¾⅓⅔⅛⅜⅝⅞";
-  const UNIT = "(?:\\s?(?:\"|”|″|''|cm|mm|in\\b|inches|yds?|yards|m\\b|g\\b|sts?\\b|rows?\\b|rnds?\\b|rounds?\\b|times\\b|x\\b))?";
-  const NUM = `(?:\\d+\\s\\d+/\\d+|\\d+/\\d+|\\d+(?:[.]\\d+)?\\s?[${FR}]?|[${FR}])`;
+  const UNIT = "(?:\\s?(?:\"|”|″|''|cm|mm|in\\b|inches|yds?|yards|m\\b|g\\b|sts?\\b|rows?\\b|rnds?\\b|rounds?\\b|times\\b|x\\b|nd\\b|rd\\b|th\\b))?";
+  const NUM = `(?:\\d+\\s\\d+/\\d+(?![\\s\\d]*/)|\\d+/\\d+(?![\\s\\d]*/)|\\d+(?:[.]\\d+)?(?:\\s?[${FR}])?|[${FR}])`;
   const DASH = "(?:-{1,2}|–|—)";
   const VAL = `(?:${NUM}${UNIT}|${DASH})`;
-  const SIZE = "(?:\\d?X-?(?:Small|Large)|\\d?X{1,4}[SL]|\\d{1,2}X|X-?Small|X-?Large|Small|Medium|Large|[SML]|One Size|Newborn|(?:Baby|Toddler|Child|Teen|Adult|Women'?s?|Men'?s?)(?:\\s(?:X-?Small|X-?Large|Small|Medium|Large|\\d?X{0,3}[SL]|M))?|\\d+(?:-\\d+)?\\s?(?:months?|mos?|yrs?|years?)|\\d+(?:-\\d+)?)";
+  const SIZE = "(?:\\d?X-?(?:Small|Large)|\\d?X{1,4}[SL]|\\d{1,2}X|X-?Small|X-?Large|Small|Medium|Large|[SML]|One Size|Newborn|\\d{1,2}T|(?:Baby|Toddler|Child|Teen|Adult|Women'?s?|Men'?s?)(?:\\s(?:X-?Small|X-?Large|Small|Medium|Large|\\d?X{0,3}[SL]|M))?|\\d+(?:-\\d+)?\\s?(?:months?|mos?|yrs?|years?)|\\d+(?:-\\d+)?)";
   const SEP = "\\s*[,:;/|]\\s*";
   const groups = v => `(?:\\s*[(\\[{]\\s*${v}(?:${SEP}${v})*\\s*[,;]?\\s*[)\\]}])+`;
   const before = "(?<![\\d.,½¼¾-])(?<!\\d\\s?/\\s?)(?<!\\d[a-z]*)(?<!\\bUS\\s?)";   // "k2 (3, 4)" counts, "US 7 (4.5 mm)" does not
   const LIST = () => new RegExp(`${before}(${VAL})(${groups(VAL)})`, "gi");
-  const SLASH = () => new RegExp(`${before}${NUM}(?:\\s?/\\s?${NUM}){2,}(?![\\w/])`, "g");
+  const SLASH = () => new RegExp(`${before}${NUM}(?:\\s?/\\s?${NUM}){2,19}(?![\\w/])`, "g");
   const INNER = () => new RegExp(`[(\\[]\\s*${VAL}(?:${SEP}${VAL})+\\s*[)\\]]`, "gi");
   const SIZELIST = new RegExp(`(?<![\\w-])(${SIZE})(${groups(SIZE)})`, "i");
   const SIZEFLAT = new RegExp(`(?<![\\w-])${SIZE}(?:\\s*[,/|]\\s*(?:and\\s+)?${SIZE}){1,}(?![\\w])`, "i");
+
+  const COMBO = `${SIZE}(?:\\s?/\\s?${SIZE})?`, COMBOLIST = new RegExp(`(?<![\\w/-])(${COMBO})\\s*[(\\[]\\s*(${COMBO}(?:\\s*[,;|]\\s*${COMBO})*)\\s*[)\\]]`, "i");   // "XS/S (M/L, XL/2XL)"
+
+  /* Shapes that look like size lists but can't be read safely: shown as written, with a warning. */
+  const LOOSE = `(?:${NUM}(?:(?:st|nd|rd|th)\\b)?|n/?a\\b|none\\b|x\\b|${DASH})`;
+  const notRows = "(?<!\\b(?:rows?|rnds?|rounds?|sts?|stitch(?:es)?|needles?|sizes?|steps?|markers?)\\s)";
+  const ODD = () => [
+    new RegExp(`${before}${notRows}${NUM}(?:\\s?(?:-|–|—)\\s?${NUM}){2,19}(?![\\w/-])`, "gi"),                          // 80-88-96
+    new RegExp(`${before}${NUM}(?:(?:st|nd|rd|th)\\b)?\\s*[(\\[{][\\s(\\[{]*${LOOSE}(?:[\\s,;:/|()\\[\\]{}]+${LOOSE}){1,30}[)\\]}]*`, "gi"),   // 80 (88 96 104), 80 (88, n/a, 104), missing bracket
+    new RegExp(`${before}${NUM}(?:\\s?\\|\\s?${NUM}){2,19}`, "g"),                                                          // 80 | 88 | 96
+    new RegExp(`${before}${notRows}${NUM}(?:\\s?,\\s(?:and\\s)?${NUM}){2,19}(?!\\s?[\\d,)])`, "gi")                        // 80, 88, 96
+  ];
 
   const clean = s => s.trim().replace(/\s+/g, " ");
   const inner = g => g.replace(/[)\]}]\s*[(\[{]/g, ",").replace(/[()\[\]{}]/g, "").split(/[,:;|]|\/(?!\d)|(?<!\d)\//).map(clean).filter(Boolean);
@@ -58,6 +70,8 @@
       if (/^sizes?\b.*\bonly\b/i.test(s)) return;                       // "Size M (L) only:" is an instruction
       const m = /^(?:finished\s+|to\s+fit\s+)?sizes?\b(?:\s+(?:available|included))?\s*[:\-–—]?\s*(.*)$/i.exec(s);
       const body = m ? m[1] || steps[i + 1] || "" : s, a = SIZELIST.exec(body), b = SIZEFLAT.exec(body);
+      const k = COMBOLIST.exec(body), combo = k && k[0].includes("/") && [k[1], ...k[2].split(/[,;|]/)].map(clean);
+      if (m && combo && real(combo)) { strong.push(combo); return; }
       const la = a && values(a[1], a[2]), lb = b && b[0].split(/\s*[,/|]\s*(?:and\s+)?/i).map(clean);
       const letters = l => l.filter(x => /^(?:\d?x{0,4}[sml]|\d{1,2}x|\d?x-?small|small|medium|large|\d?x-?large)$/i.test(x)).length >= Math.min(3, l.length);
       if (m) [la, lb].forEach(l => l && real(l) && (l.length > 2 || letters(l)) && strong.push(l));
@@ -79,8 +93,10 @@
     const names = found.filter(l => c[l.length] > 2 && c[l.length] * 4 >= best[1]).sort((a, b) => b.length - a.length)[0] || found.find(l => best && l.length === best[0]) || found.find(l => !best || best[1] < 3 || (c[l.length] || 0) * 2 >= best[1]) || null;
     const conflict = !names && found.some(l => l.length > 2);
     const count = names ? names.length : best && (best[0] > 2 || best[1] > 1) ? best[0] : 1;
+    const read = steps.map(s => resolve(s, 0, count > 1 ? count : 99)), strange = read.filter(r => r.some(x => x.odd)).length;
+    const good = read.filter(r => r.some(x => x.all) && !r.some(x => x.odd)).length;
     const sizes = names || Array.from({ length: count }, (_, i) => count === 1 ? "One size" : "Size " + (i + 1));
-    return { steps, count, sizes, named: !!names, conflict, lists: best ? best[1] : 0 };
+    return { steps, count, sizes, named: !!names, conflict, odd: strange > 0 && strange >= good, lists: best ? best[1] : 0 };
   }
 
   const unitOf = v => (/(cm|mm|yds?|yards|inches|in|m|g|"|”)$/i.exec(v.replace(/[\d\s./¼½¾⅓⅔⅛⅜⅝⅞]+/g, "")) || [""])[0].toLowerCase();
@@ -109,6 +125,14 @@
         const all = m[0].split("/").map(clean), a = m.index, b = a + m[0].length;
         if (free(a, b)) hits.push(all.length === count ? { a, b, v: all[idx], all, src: m[0] } : { a, b, q: m[0] });
       }
+      // "1 (2, 3) – 4 (5, 6)" may be one list for six sizes or a range: don't choose
+      const H = hits.filter(h => h.all).sort((x, y) => x.a - y.a);
+      H.forEach((h, i) => { const g = H[i + 1]; if (g && /^\s*[-–—]\s*$/.test(step.slice(h.b, g.a))) [h, g].forEach(z => { z.q = z.q || step.slice(z.a, z.b); z.odd = 1; }); });
+      ODD().forEach((re, i) => { for (const m of step.matchAll(re)) {
+        const a = m.index, b = a + m[0].trimEnd().length;
+        if (i === 3 && m[0].split(",").length !== count) continue;
+        if (free(a, b)) hits.push({ a, b, q: step.slice(a, b), odd: 1 });
+      } });
       for (const m of step.matchAll(INNER())) { const a = m.index, b = a + m[0].length; if (free(a, b)) hits.push({ a, b, q: m[0] }); }
     }
     hits.sort((x, y) => x.a - y.a);
@@ -116,13 +140,14 @@
     for (const h of hits) {
       if (h.skip) continue;
       if (h.a > p) out.push({ t: step.slice(p, h.a) });
-      if (h.q) out.push({ q: h.q });
+      if (h.q) out.push(h.odd ? { q: h.q, odd: 1 } : { q: h.q });
       else {
         const none = new RegExp(`^${DASH}$`).test(h.v);
         // "4 (5, 6) cm" keeps its unit in the text; "4 cm (5 cm, 6 cm)" carries it in the value
         out.push({ v: none ? "none" : h.v, none, all: h.all, src: h.src });
       }
       p = h.b;
+      if (!h.q && /[a-z]/i.test(step[p] || "") && !/^(?:st|nd|rd|th)\b/i.test(step.slice(p))) out.push({ t: " " });
     }
     if (p < step.length) out.push({ t: step.slice(p) });
     return out;

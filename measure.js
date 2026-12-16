@@ -19,9 +19,11 @@
     return "other";
   }
   const phase = (start, test, utcDay) => test ? "test-" : /^\d{4}-\d\d-\d\d$/.test(start || "") && utcDay >= start ? "" : "pre-";
-  function meter({ code, prefix = "", seen, save, send, today, tag, referrer, host, robot }) {
+  function meter({ code, prefix = "", seen, save, sync = () => {}, send, today, tag, referrer, host, robot }) {
     const on = () => /^[a-z0-9-]+$/i.test(code || "") && !seen.owner && !robot;
+    const day = () => typeof today === "function" ? today() : today;
     function once(name) {
+      sync();                                                              // marks made by another open tab
       if (!on() || !EVENTS.includes(name) || seen[name]) return false;     // nothing is marked while counting is off
       seen[name] = 1; save(seen); send(prefix + name); return true;
     }
@@ -35,14 +37,14 @@
       open() {
         if (!on()) return;
         if (once("visit")) once("from-" + origin());
-        if (!seen.first) { seen.first = today; save(seen); }
-        else if (seen.first !== today && !seen.back) { seen.back = 1; once("return-day-" + group()); }
+        if (!seen.first) { seen.first = day(); save(seen); }
+        else if (seen.first !== day() && !seen.back) { seen.back = 1; once("return-day-" + group()); }
       },
       start(own) { once("started"); once("start-" + kind(own)); },
       follow(own) { m.start(own); once("followed"); once("followed-" + kind(own)); },
       // The group is fixed when the price is first seen, so seen and answered always share a denominator
-      price() { if (on() && !seen.priceGroup) { seen.priceGroup = group(); once("price-seen-" + seen.priceGroup); } },
-      answer(a) { if (!on() || seen.answered || !["yes", "no_price", "no"].includes(a)) return; m.price(); seen.answered = 1; once(`price-${a}-${seen.priceGroup}`); }
+      price() { sync(); if (on() && !seen.priceGroup) { seen.priceGroup = group(); once("price-seen-" + seen.priceGroup); } },
+      answer(a) { sync(); if (!on() || seen.answered || !["yes", "no_price", "no"].includes(a)) return; m.price(); seen.answered = 1; once(`price-${a}-${seen.priceGroup}`); }
     };
     return m;
   }
@@ -55,7 +57,7 @@
       busy = true; const name = box.q[0];
       request(name, ok => {
         if (ok) { box.q.shift(); fails = 0; save(); } else fails++;
-        wait(() => { busy = false; pump(); }, ok ? gap : gap * 4);
+        wait(() => { busy = false; pump(); }, ok ? gap : gap * 4 * fails);
       });
     }
     box.q = Array.isArray(box.q) ? box.q : [];
@@ -71,7 +73,8 @@
     let seen = {}; try { seen = JSON.parse(get(KEY)) || {}; } catch { /* unreadable */ }
     const save = () => set(KEY, JSON.stringify(seen)); let line = null;
     const m = meter({
-      code: owner ? "" : C.counter, prefix, seen, save, today: new Date().toLocaleDateString("en-CA"), tag: q("s"),
+      code: owner ? "" : C.counter, prefix, seen, save, today: () => new Date().toLocaleDateString("en-CA"),
+      sync() { try { const s = JSON.parse(get(KEY)) || {}; delete s.q; Object.assign(seen, s); } catch { /* blocked */ } }, tag: q("s"),
       referrer: document.referrer, host: location.hostname, robot: navigator.webdriver, send: name => line.add(name)
     });
     if (m.on()) {

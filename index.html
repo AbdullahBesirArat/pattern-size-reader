@@ -7,6 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <title>Pattern Size Reader: see only your size in a knitting or crochet pattern</title>
 <meta name="description" content="Paste a knitting or crochet pattern, pick your size, and follow it row by row with only your numbers. Free, no account. Your pattern stays in your browser.">
+<link rel="canonical" href="https://abdullahbesirarat.github.io/pattern-size-reader/">
+<meta property="og:type" content="website"><meta property="og:title" content="See only your size in a knitting or crochet pattern"><meta property="og:description" content="Paste a pattern, pick your size, and follow it row by row with only your numbers. Free, no account."><meta property="og:url" content="https://abdullahbesirarat.github.io/pattern-size-reader/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='10' fill='none' stroke='%23c2313f' stroke-width='4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css?v=b859b750">
 </head>
@@ -25,6 +27,7 @@
     <div class="row"><button id="go" class="primary">Find my size</button><button id="sample" class="quiet">Try a sample hat</button></div>
     <details id="pdfHelp"><summary>My pattern is a PDF</summary><p>This page can't open PDF files. Open the PDF, press and hold on the text (or click it), choose Select all, then Copy, and paste it above. If no text can be selected, the PDF is a scan and won't work here.</p></details>
     <p class="fine">Copy the text from your PDF or web page. Scanned pictures and charts can't be read. <strong>Your pattern stays in this browser</strong> and is never uploaded.</p>
+    
   </section>
 
   <section id="size" hidden>
@@ -46,7 +49,7 @@
       <p id="part" class="part" hidden></p>
       <p id="step" class="step" aria-live="polite"></p>
       <p id="all" class="all" hidden></p>
-      <p id="warn" class="warn" hidden>The dotted part doesn't match your number of sizes, so it is shown as written. Check it in your pattern.</p>
+      <p id="warn" class="warn" hidden>The dotted part can't be read safely for your size, so it is shown as written. Check it in your pattern.</p>
       <div id="counter" class="counter" hidden><button id="minus" aria-label="One row less">−</button><output id="rows"></output><button id="plus" aria-label="One row more">+</button></div>
     </article>
     <p id="next" class="next"></p>
@@ -71,6 +74,6 @@
   </aside>
 </main>
 <footer><button id="askApp" class="link">Is there an app?</button><details><summary>Privacy</summary><p id="privacy"></p></details><p>Always check important numbers against your original pattern. Use patterns you have the right to use.</p></footer>
-<script src="config.js?v=0fd0c3cf"></script><script src="parser.js?v=94bfed8f"></script><script src="measure.js?v=0025e963"></script><script src="app.js?v=aecedee2"></script>
+<script src="config.js?v=0fd0c3cf"></script><script src="parser.js?v=083925f3"></script><script src="measure.js?v=798ee4a3"></script><script src="app.js?v=7113bf51"></script>
 </body>
 </html>
