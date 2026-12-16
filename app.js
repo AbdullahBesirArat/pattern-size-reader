@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id), R = window.PatternReader, C = window.SITE_CONFIG;
-  const KEY = "psr.project", LOG = "psr.seen";
+  const KEY = "psr.project";
   const SAMPLE = `Simple Ribbed Hat
 Sizes: XS (S, M, L)
 Finished circumference: 12¾ (16, 17½, 19¼)"
@@ -34,17 +34,9 @@ Cut yarn, thread through remaining sts and pull tight. Weave in ends.`;
   };
 
   /* ---------- anonymous counts: see measure.js ---------- */
-  const url = new URLSearchParams(location.search), seen = store.get(LOG) || {};
-  if (url.get("owner") === "1") seen.owner = 1;
-  if (url.get("owner") === "0") delete seen.owner;
-  store.set(LOG, seen);
-  $("owner").hidden = !seen.owner;
+  const M = window.Measure.inBrowser(C), seen = M.seen;
+  $("owner").textContent = M.label; $("owner").hidden = !M.label;
   let answeredNow = false;
-  const M = window.Measure.meter({
-    code: C.counter, seen, save: s => store.set(LOG, s), today: new Date().toLocaleDateString("en-CA"), tag: url.get("s"),
-    referrer: document.referrer, host: location.hostname, robot: navigator.webdriver,
-    send: name => { new Image().src = `https://${C.counter}.goatcounter.com/count?p=${name}&e=true&rnd=${Math.random().toString(36).slice(2)}`; }
-  });
   M.open();
   const asked = () => seen.answered || answeredNow;
   $("privacy").textContent = "Your pattern, size and place are saved only in this browser. They are never sent anywhere. " +

@@ -1,9 +1,11 @@
 /* Anonymous counts. Fixed event names only, each at most once per browser. Never pattern text, names or IDs.
-   Groups: "own" = this browser has started its own pattern; "sample" = only the sample so far; "none" = neither. */
+   Groups: "own" = this browser has started its own pattern; "sample" = only the sample so far; "none" = neither.
+   Phases never mix: each has its own marks in the browser and its own name prefix.
+   "test-" = technical checks (?test=1), "pre-" = before the start date, no prefix = the real 28-day test. */
 (function (root) {
   "use strict";
   const G = ["own", "sample", "none"], by = n => G.map(g => n + "-" + g);
-  const EVENTS = ["visit", "from-pinterest", "from-youtube", "from-tiktok", "from-search", "from-direct", "from-other",
+  const EVENTS = ["visit", "guide", "from-pinterest", "from-youtube", "from-tiktok", "from-search", "from-direct", "from-other",
     "started", "start-own", "start-sample", "followed", "followed-own", "followed-sample", "finished", "pdf-help",
     ...by("return-day"), ...by("price-seen"), ...by("price-yes"), ...by("price-no_price"), ...by("price-no")];
   function source(tag, referrer, host) {
@@ -16,20 +18,23 @@
     if (/^(www\.)?google\.[a-z.]+$|googlequicksearchbox|(^|\.)(bing|duckduckgo|ecosia|qwant|startpage)\.(com|org)$|(^|\.)search\.(yahoo|brave)\.com$|(^|\.)yandex\.[a-z.]+$/.test(h)) return "search";
     return "other";
   }
-  function meter({ code, seen, save, send, today, tag, referrer, host, robot }) {
+  const phase = (start, test, utcDay) => test ? "test-" : /^\d{4}-\d\d-\d\d$/.test(start || "") && utcDay >= start ? "" : "pre-";
+  function meter({ code, prefix = "", seen, save, send, today, tag, referrer, host, robot }) {
     const on = () => /^[a-z0-9-]+$/i.test(code || "") && !seen.owner && !robot;
     function once(name) {
       if (!on() || !EVENTS.includes(name) || seen[name]) return false;     // nothing is marked while counting is off
-      seen[name] = 1; save(seen); send(name); return true;
+      seen[name] = 1; save(seen); send(prefix + name); return true;
     }
     const group = () => seen["start-own"] ? "own" : seen["start-sample"] ? "sample" : "none";
     const kind = own => own ? "own" : "sample";
+    const origin = () => { if (!seen.src) { seen.src = source(tag, referrer, host); save(seen); } return seen.src; };
     const m = {
       on, once, group,
+      // Help articles: remember where the browser came from, but only opening the tool itself is a "visit"
+      guide() { if (on()) { origin(); once("guide"); } },
       open() {
         if (!on()) return;
-        once("visit");
-        if (!seen.src) { seen.src = 1; once("from-" + source(tag, referrer, host)); }
+        if (once("visit")) once("from-" + origin());
         if (!seen.first) { seen.first = today; save(seen); }
         else if (seen.first !== today && !seen.back) { seen.back = 1; once("return-day-" + group()); }
       },
@@ -41,6 +46,21 @@
     };
     return m;
   }
-  const api = { EVENTS, source, meter };
+  function inBrowser(C) {
+    const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* blocked */ } };
+    const url = new URLSearchParams(location.search), q = k => url.get(k);
+    if (q("owner") === "1") set("psr.owner", "1"); if (q("owner") === "0") set("psr.owner", null);
+    if (q("test") === "1") set("psr.test", "1"); if (q("test") === "0") set("psr.test", null);
+    const test = q("test") === "1" || (q("test") !== "0" && get("psr.test") === "1"), owner = !test && (q("owner") === "1" || get("psr.owner") === "1");
+    const prefix = phase(C.start, test, new Date().toISOString().slice(0, 10)), KEY = "psr.seen." + (prefix.slice(0, -1) || "live");
+    let seen = {}; try { seen = JSON.parse(get(KEY)) || {}; } catch { /* unreadable */ }
+    const m = meter({
+      code: owner ? "" : C.counter, prefix, seen, save: s => set(KEY, JSON.stringify(s)), today: new Date().toLocaleDateString("en-CA"), tag: q("s"),
+      referrer: document.referrer, host: location.hostname, robot: navigator.webdriver,
+      send: name => { new Image().src = `https://${C.counter}.goatcounter.com/count?p=${name}&e=true&rnd=${Math.random().toString(36).slice(2)}`; }
+    });
+    return Object.assign(m, { seen, label: test ? "Test mode: kept apart from real results" : owner ? "Not counted on this device" : "" });
+  }
+  const api = { EVENTS, source, phase, meter, inBrowser };
   if (typeof module !== "undefined") module.exports = api; else root.Measure = api;
 })(this);
