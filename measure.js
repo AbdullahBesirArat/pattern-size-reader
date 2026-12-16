@@ -46,6 +46,21 @@
     };
     return m;
   }
+  /* The counter refuses more than 4 requests a second, so events wait in line. Unsent ones stay in the browser
+     and go out on the next visit. After 3 failures in a row (an ad blocker, no network) this page stops trying. */
+  function queue({ box, save, request, wait, gap = 350 }) {
+    let busy = false, fails = 0;
+    function pump() {
+      if (busy || !box.q.length || fails >= 3) return;
+      busy = true; const name = box.q[0];
+      request(name, ok => {
+        if (ok) { box.q.shift(); fails = 0; save(); } else fails++;
+        wait(() => { busy = false; pump(); }, ok ? gap : gap * 4);
+      });
+    }
+    box.q = Array.isArray(box.q) ? box.q : [];
+    return { add(name) { box.q.push(name); save(); pump(); }, pump };
+  }
   function inBrowser(C) {
     const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* blocked */ } };
     const url = new URLSearchParams(location.search), q = k => url.get(k);
@@ -54,13 +69,20 @@
     const test = q("test") === "1" || (q("test") !== "0" && get("psr.test") === "1"), owner = !test && (q("owner") === "1" || get("psr.owner") === "1");
     const prefix = phase(C.start, test, new Date().toISOString().slice(0, 10)), KEY = "psr.seen." + (prefix.slice(0, -1) || "live");
     let seen = {}; try { seen = JSON.parse(get(KEY)) || {}; } catch { /* unreadable */ }
+    const save = () => set(KEY, JSON.stringify(seen)); let line = null;
     const m = meter({
-      code: owner ? "" : C.counter, prefix, seen, save: s => set(KEY, JSON.stringify(s)), today: new Date().toLocaleDateString("en-CA"), tag: q("s"),
-      referrer: document.referrer, host: location.hostname, robot: navigator.webdriver,
-      send: name => { new Image().src = `https://${C.counter}.goatcounter.com/count?p=${name}&e=true&rnd=${Math.random().toString(36).slice(2)}`; }
+      code: owner ? "" : C.counter, prefix, seen, save, today: new Date().toLocaleDateString("en-CA"), tag: q("s"),
+      referrer: document.referrer, host: location.hostname, robot: navigator.webdriver, send: name => line.add(name)
     });
+    if (m.on()) {
+      line = queue({ box: seen, save, wait: (f, ms) => setTimeout(f, ms), request(name, done) {
+        const i = new Image(); i.onload = () => done(true); i.onerror = () => done(false);
+        i.src = `https://${C.counter}.goatcounter.com/count?p=${name}&e=true&rnd=${Math.random().toString(36).slice(2)}`;
+      } });
+      line.pump();
+    }
     return Object.assign(m, { seen, label: test ? "Test mode: kept apart from real results" : owner ? "Not counted on this device" : "" });
   }
-  const api = { EVENTS, source, phase, meter, inBrowser };
+  const api = { EVENTS, source, phase, meter, queue, inBrowser };
   if (typeof module !== "undefined") module.exports = api; else root.Measure = api;
 })(this);
