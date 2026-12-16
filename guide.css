@@ -1,0 +1,8 @@
+article{padding-bottom:1rem}article h2{font:600 1.45rem/1.25 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;margin:2rem 0 .5rem}
+article p,article li{max-width:38rem}article .lead{font-size:1.15rem}
+.ex{background:var(--card);border-radius:12px;padding:1rem 1.15rem;margin:1rem 0;font:1.2rem/1.75 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:1rem 0;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:.6rem .8rem .6rem 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--soft);font-weight:600}
+.go{display:inline-flex;align-items:center;min-height:48px;padding:.7rem 1.1rem;border-radius:8px;background:var(--act);color:var(--on);font-weight:600;text-decoration:none}
+main a:not(.go){color:var(--act)}.try{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1.1rem 1.15rem;margin:2rem 0}.try h2{margin-top:0}.try p{margin:.2rem 0 .9rem}
+.pic{display:block;width:100%;max-width:22rem;height:auto;border-radius:12px;margin:1.5rem 0}
+.more{padding:0;list-style:none}.more li{border-top:1px solid var(--line)}.more a{display:block;padding:.75rem 0}

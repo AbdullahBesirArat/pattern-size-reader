@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pattern-size-reader.pages.dev/sitemap.xml
